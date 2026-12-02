@@ -1,0 +1,646 @@
+{
+  "quote_cleanup_enabled": {
+    "description": "引号规范化：发送前把引号全去掉（半角 \" '、全角 ＂ ＇、直角 「」『』、弯引号 ‘’）",
+    "type": "bool",
+    "default": true,
+    "hint": "成对引号只保留里面的文字、符号删掉；落单的引号也删。书名号《》不动，don't/it's 里的撇号默认保留，含 ``` 的代码整条跳过。要留几对中文引号见下一项。只作用于经消息链发送的回复；指令复述（astrbot_plugin_say）与复读机（astrbot_plugin_echo）是原样直发，不受影响"
+  },
+  "quote_cleanup_allow_pairs": {
+    "description": "一条回复里最多保留几对中文引号“”（默认 0 = 一个都不留）",
+    "type": "int",
+    "default": 0,
+    "hint": "默认一个都不留：转述别人的话直接把话摆出来，不加引号。想放宽就调大这个数，超出的引号只删符号、保留里面的文字，不会丢内容"
+  },
+  "quote_cleanup_keep_apostrophe": {
+    "description": "保留英文撇号（don't / it's / students'）——撇号不是引号",
+    "type": "bool",
+    "default": true,
+    "hint": "关掉会把 don't 变成 dont；除非确认群里有大量英文，否则不要关"
+  },
+  "quote_cleanup_skip_code": {
+    "description": "回复里含 ``` 代码块时整条跳过引号处理（避免改坏 JSON / 代码）",
+    "type": "bool",
+    "default": true
+  },
+  "quote_style_note_enabled": {
+    "description": "给模型加一句「别用引号」的软约束（发送前的硬性清理仍然生效）",
+    "type": "bool",
+    "default": true,
+    "hint": "模型会模仿自己历史里的写法，只靠提示词压不住；这里和硬清理一起用，能明显减少被删改的次数"
+  },
+  "quote_style_note_text": {
+    "description": "上面那句软约束的原文，可自行改写",
+    "type": "string",
+    "default": "说话别带引号，一个都别加。转述别人怎么说的，直接把话摆出来就行——他说他不去了，就这么写。想强调就换个说法，别拿引号框起来。"
+  },
+  "strip_end_punctuation_enabled": {
+    "description": "发送前文风处理：删除每个小句末尾的句号/问号/分号，小句间以中文逗号衔接再发送",
+    "type": "bool",
+    "default": true,
+    "hint": "对所有经消息链发送的回复生效（含其他插件与 LLM 回复）；复读机原样复读不受影响"
+  },
+  "strip_end_punctuation_chars": {
+    "description": "需要删除的小句末尾标点集合（默认 。；，逗号不删除）",
+    "type": "string",
+    "default": "。；",
+    "hint": "例：「我吃过了，吃得很饱。」→「我吃过了，吃得很饱」；「今天很累。我先睡了。」→「今天很累，我先睡了」"
+  },
+  "emoji_enabled": {
+    "description": "是否启用发送前的语气表情（QQ 表情/表情包）追加",
+    "type": "bool",
+    "default": true
+  },
+  "emoji_probability": {
+    "description": "触发概率（0~1）：每条消息独立判定是否追加表情",
+    "type": "float",
+    "default": 0.5,
+    "hint": "例如 0.5 表示约一半的消息会带表情"
+  },
+  "emoji_max_per_message": {
+    "description": "每条消息最多追加的表情数量",
+    "type": "int",
+    "default": 2,
+    "hint": "硬上限为 2，填大于 2 也按 2 处理"
+  },
+  "emoji_mode": {
+    "description": "表情形式：unicode=表情字符（通用） / qqface=QQ 原生表情（OneBot Face 段）",
+    "type": "string",
+    "default": "unicode",
+    "options": [
+      "unicode",
+      "qqface"
+    ]
+  },
+  "emoji_map_json": {
+    "description": "自定义语气→表情字符映射（JSON），留空使用内置默认",
+    "type": "string",
+    "default": "",
+    "hint": "例如 {\"happy\":[\"😊\",\"😄\"],\"sad\":[\"😔\"],\"shy\":[\"😳\"],\"deadpan\":[\"🙃\"]}"
+  },
+  "emoji_qqface_map_json": {
+    "description": "自定义语气→QQ 原生表情 ID 映射（JSON），仅 emoji_mode=qqface 时生效",
+    "type": "string",
+    "default": "",
+    "hint": "例如 {\"happy\":[14,13],\"sad\":[5,15],\"shy\":[6,21],\"deadpan\":[178,20]}"
+  },
+  "emoji_skip_serious": {
+    "description": "严肃/安全类内容是否跳过表情（推荐开启）",
+    "type": "bool",
+    "default": true
+  },
+  "emoji_tone_mode": {
+    "description": "语气判定方式：keyword=关键词启发式（快、免费） / llm=调用大模型判定（更准）",
+    "type": "string",
+    "default": "keyword",
+    "options": [
+      "keyword",
+      "llm"
+    ],
+    "hint": "llm 模式会在 LLM 回复生成后异步预判语气，发送前取用；超时或失败自动回退关键词"
+  },
+  "emoji_tone_provider_id": {
+    "description": "用于语气判定的模型提供商 ID（留空=使用当前会话的模型）",
+    "type": "string",
+    "default": "",
+    "hint": "建议填一个便宜/快的小模型，避免影响回复延迟与成本"
+  },
+  "emoji_tone_timeout_seconds": {
+    "description": "等待 LLM 语气判定的最长时间（秒），超时回退关键词判定",
+    "type": "float",
+    "default": 2.5
+  },
+  "segment_reply_enabled": {
+    "description": "是否启用分段回复：把一条回复按句末标点拆成多条消息发送",
+    "type": "bool",
+    "default": true,
+    "hint": "分段在“删除句末标点”之前进行，两者可同时生效；若已开启 AstrBot 内置的 segmented_reply，建议只保留一个以免重复分段"
+  },
+  "segment_split_chars": {
+    "description": "分段边界字符（这些标点处会被切开，标点本身随之删除）",
+    "type": "string",
+    "default": "。？！…；",
+    "hint": "这些标点处会切开；其中属于「保留标点」的（默认 ？）会留在本段末尾，保住问句语气"
+  },
+  "segment_split_newline": {
+    "description": "是否也按换行分段",
+    "type": "bool",
+    "default": true
+  },
+  "segment_min_chars": {
+    "description": "低于该长度不拆分（整条发送），0 表示不限制",
+    "type": "int",
+    "default": 0
+  },
+  "segment_max_chars": {
+    "description": "单段最大字数，超过时优先在逗号/顿号处再切分（0 表示不限制）",
+    "type": "int",
+    "default": 80
+  },
+  "segment_max_parts": {
+    "description": "最多拆成几条消息，超出部分合并到最后一条",
+    "type": "int",
+    "default": 4
+  },
+  "segment_interval_seconds": {
+    "description": "【仅 segment_interval_mode=random 时生效】分段基础间隔（秒）",
+    "type": "float",
+    "default": 1.2
+  },
+  "segment_interval_jitter_seconds": {
+    "description": "【仅 random 模式】间隔随机抖动上限（秒）",
+    "type": "float",
+    "default": 0.4
+  },
+  "wake_context_mark_temp": {
+    "description": "注入内容标记为临时，不写入会话历史",
+    "type": "bool",
+    "default": true
+  },
+  "reply_quote_enabled": {
+    "description": "允许用 [引用N] 引用会话中更早的某条消息（QQ 引用回复，不 @ 人）",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后上下文每行带 [n] 编号，模型想回应更早那条时会在回复开头写 [引用n]；系统把标记摘掉并附加引用段，不影响分段回复与标点删除。开启期间不再使用 @ 提醒发言人"
+  },
+  "strip_end_keep_chars": {
+    "description": "需要保留的小句末尾标点（默认 ？），保留的同时它仍作为小句分隔，用来保住问句语气",
+    "type": "string",
+    "default": "？",
+    "hint": "例：「你今天吃了吗？我先睡了。」→「你今天吃了吗？我先睡了」（问号留着）；想让问号也被删掉，就把它加进上面的删除集合（如填 “。？；”）；清空本项表示问号不再作为独立小句分隔，但文字里的问号仍会保留"
+  },
+  "strip_end_clause_joiner": {
+    "description": "删除标点后，各小句之间的衔接符（默认中文逗号）",
+    "type": "string",
+    "default": "，"
+  },
+  "segment_interval_mode": {
+    "description": "分段发送间隔的计算方式：chars=按最终消息字数模拟真人打字速度（推荐）/ random=固定+随机间隔",
+    "type": "string",
+    "default": "chars",
+    "options": [
+      "chars",
+      "random"
+    ]
+  },
+  "typing_chars_per_second": {
+    "description": "模拟打字速度（字/秒）",
+    "type": "float",
+    "default": 4.5,
+    "hint": "中文手机打字参考：慢 3、正常 4~6、快 8~10；数值越小，等待越久"
+  },
+  "typing_base_seconds": {
+    "description": "起手时间（秒）：看到消息到开始打字的反应时间",
+    "type": "float",
+    "default": 0.8
+  },
+  "typing_jitter_ratio": {
+    "description": "每段耗时的上下浮动比例（0.25 = ±25%），避免机械等间距",
+    "type": "float",
+    "default": 0.25
+  },
+  "typing_min_seconds": {
+    "description": "每段最短等待（秒）",
+    "type": "float",
+    "default": 0.8
+  },
+  "typing_max_seconds": {
+    "description": "每段最长等待（秒），再长也不会超过这个值",
+    "type": "float",
+    "default": 8.0
+  },
+  "typing_apply_to_first_message": {
+    "description": "首条消息是否也按字数等待（默认否，避免增加首次回复延迟）",
+    "type": "bool",
+    "default": false
+  },
+  "strip_meta_leak_enabled": {
+    "description": "发送前清掉模型的「心思考泄漏」：英文推理片段、[表情:xx] 之类残留标记（只留要说的话）",
+    "type": "bool",
+    "default": true
+  },
+  "meta_leak_keywords": {
+    "description": "判定「泄漏片段」的英文关键词（命中即删该片段）",
+    "type": "list",
+    "default": [
+      "actually",
+      "maybe",
+      "marker",
+      "category",
+      "sticker",
+      "meme",
+      "emoji",
+      "keep it",
+      "keep one",
+      "drop it",
+      "i'll drop",
+      "remove the",
+      "text-only",
+      "use it",
+      "fits",
+      "better not",
+      "the guide says",
+      "hmm",
+      "fine",
+      "ok use",
+      "seriousness",
+      "comforting",
+      "no marker"
+    ]
+  },
+  "meta_leak_min_english_words": {
+    "description": "连续多少个英文单词以上的片段视为泄漏（正常中文聊天不会嵌这么长英文）",
+    "type": "int",
+    "default": 3
+  },
+  "meta_leak_only_if_cjk": {
+    "description": "仅当文本含中文时才清理（保护纯英文对话不被误删）",
+    "type": "bool",
+    "default": true
+  },
+  "strip_internal_ids_enabled": {
+    "description": "发送前清掉内部标识（尾号/编号/ID）：这些只用于模型区分同名用户，不能出现在回复里",
+    "type": "bool",
+    "default": true
+  },
+  "humanize_enabled": {
+    "description": "【拟人化总开关·默认关闭】开启后回复不再是生成完就发出：先「读完对方的话 + 想一想」再调模型，发送前再补足「打字耗时」，实际等待会扣掉模型已经花掉的时间",
+    "type": "bool",
+    "default": false,
+    "hint": "思考延迟发生在调用模型之前（此时还没占用会话锁，不会拖慢同会话其它消息）；打字延迟发生在发送之前；模型生成慢时不会叠加成双份等待。默认关闭，行为与旧版完全一致"
+  },
+  "humanize_read_cps": {
+    "description": "读消息速度（字/秒），用于估算「读完对方这条消息」要多久",
+    "type": "float",
+    "default": 8.0,
+    "hint": "数值越小表示读得越慢、等得越久；中文快速浏览约 10~15，逐字看约 5~8"
+  },
+  "humanize_read_max_seconds": {
+    "description": "单次「阅读等待」的上限（秒），防止对方发长文时等太久",
+    "type": "float",
+    "default": 6.0
+  },
+  "humanize_think_seconds": {
+    "description": "思考基准时间（秒）：看到消息到开始打字的「反应时间」",
+    "type": "float",
+    "default": 0.9,
+    "hint": "消息越长会再略加一点（最多 +1.5 秒）；再叠加 humanize_jitter_ratio 的随机抖动"
+  },
+  "humanize_jitter_ratio": {
+    "description": "拟人化总时长的随机抖动比例（0.25 = ±25%），避免每次都等一样久",
+    "type": "float",
+    "default": 0.25
+  },
+  "humanize_min_seconds": {
+    "description": "任何拟人化等待的下限（秒）：再快也留一点「人」的感觉",
+    "type": "float",
+    "default": 0.4
+  },
+  "humanize_max_seconds": {
+    "description": "单轮拟人化等待上限（秒），再长也不会超过这个值",
+    "type": "float",
+    "default": 12.0
+  },
+  "humanize_autoreply_max_seconds": {
+    "description": "自动接话（未被 @ 时主动接话）的单轮等待上限（秒）",
+    "type": "float",
+    "default": 10.0
+  },
+  "humanize_type_enabled": {
+    "description": "是否模拟「打字耗时」；关掉后只保留「思考」延迟（回复会明显更快）",
+    "type": "bool",
+    "default": true
+  },
+  "humanize_only_direct": {
+    "description": "拟人化只对私聊生效（群聊保持快速回复）",
+    "type": "bool",
+    "default": false
+  },
+  "humanize_time_awareness_enabled": {
+    "description": "时间感知：让模型知道「现在几点、距离上一条消息多久」，深夜还会提示语气轻一点",
+    "type": "bool",
+    "default": false,
+    "hint": "这行说明会拼在原有上下文块最前面，仍然不写进 system_prompt，所以不破坏提示词缓存；默认关闭是为了保持「没有任何历史时完全不注入」的既有行为"
+  },
+  "humanize_timezone_offset_hours": {
+    "description": "时间感知使用的时区偏移（小时），留空 = 用运行环境的本地时区",
+    "type": "string",
+    "default": "",
+    "hint": "例如填 8 表示按 UTC+8 计算；服务器时区不对时再改这里"
+  },
+  "humanize_quiet_windows": {
+    "description": "作息/免打扰窗口：这些时间段内主动接话概率下降、反应更慢（像刚醒或快睡了）",
+    "type": "list",
+    "default": [],
+    "hint": "写法：[\"01:30-08:00\", \"23:00-23:30\"]；跨午夜（如 23:00-07:00）会自动按跨天处理。只影响主动接话，不会拦截被 @ 的正常对话"
+  },
+  "humanize_quiet_probability_factor": {
+    "description": "作息窗口内「主动接话概率」的折扣（0.15 = 降到原来的 15%）",
+    "type": "float",
+    "default": 0.15
+  },
+  "humanize_quiet_slow_factor": {
+    "description": "作息窗口内拟人化等待的放大倍数（2.0 = 反应慢一倍）",
+    "type": "float",
+    "default": 2.0
+  },
+  "humanize_length_enabled": {
+    "description": "回复长度分布：每轮从「很短/短/正常」里抽一档，回复长短有起伏，不再条条一样长",
+    "type": "bool",
+    "default": true,
+    "hint": "权重：很短（≤8 字）25% / 短（≤16 字）45% / 正常（≤40 字）30%；当前档位会写进自动接话的提示词"
+  },
+  "humanize_length_apply_to_main": {
+    "description": "长度分布是否也应用到主回复（被 @ 时的正常回复）",
+    "type": "bool",
+    "default": false,
+    "hint": "默认关闭以免改变现有观感；开启后按档位温和截断（上限的 2 倍之外才截断，不会把句子砍断）"
+  },
+  "humanize_length_max_chars": {
+    "description": "回复长度的硬上限兜底（字）",
+    "type": "int",
+    "default": 120
+  },
+  "humanize_followup_enabled": {
+    "description": "自动补一句：回完之后隔一两秒再补一句短话（真人常有）",
+    "type": "bool",
+    "default": true,
+    "hint": "受概率、每小时上限与发言密度约束；默认走文案池，不额外调用大模型（零成本）"
+  },
+  "humanize_followup_probability": {
+    "description": "自动补一句的概率（0.18 = 约 18% 的回复后面会补一句）",
+    "type": "float",
+    "default": 0.18
+  },
+  "humanize_followup_delay_min": {
+    "description": "补话的最短延迟（秒）",
+    "type": "float",
+    "default": 1.2
+  },
+  "humanize_followup_delay_max": {
+    "description": "补话的最长延迟（秒）",
+    "type": "float",
+    "default": 3.5
+  },
+  "humanize_followup_pool": {
+    "description": "补话文案池（默认不调用大模型，从这里随机取一句）",
+    "type": "list",
+    "default": [
+      "……算了，也不是什么大事",
+      "嗯，就这样",
+      "不对，我改一下说法",
+      "……当我没说",
+      "对了，你吃了吗"
+    ]
+  },
+  "humanize_followup_max_per_hour": {
+    "description": "每个会话每小时最多补几句（0 = 不限制）",
+    "type": "int",
+    "default": 3
+  },
+  "humanize_followup_llm": {
+    "description": "补话改用大模型生成（更贴合上下文，但会多一次模型调用与费用）",
+    "type": "bool",
+    "default": false,
+    "hint": "关闭时用 humanize_followup_pool 文案池"
+  },
+  "humanize_followup_llm_prompt": {
+    "description": "补话任务模板（仅 humanize_followup_llm 开启时使用），可用 {reply}（刚说过的那句）与 {message}（对方那句）",
+    "type": "text",
+    "default": "你刚刚已经回过一句话了，现在想再补一句。\n我说的是：{reply}\n对方说的是：{message}\n请补一句很短的话（12 字以内）：可以是想起来要补充的、也可以是自己嘀咕一句。不要重复上一句、不要提问、不要总结，句尾不要加句号。\n你的补充："
+  },
+  "humanize_density_window_seconds": {
+    "description": "发言密度统计窗口（秒）：用于判断机器人自己最近是不是说太多了",
+    "type": "float",
+    "default": 60.0
+  },
+  "humanize_density_max_per_window": {
+    "description": "窗口内机器人自己最多发几条；达到后主动接话概率乘以 humanize_density_quiet_factor",
+    "type": "int",
+    "default": 4,
+    "hint": "0 = 不限制；这条能让它在群里没人接话时自己安静下来，而不是一直自说自话"
+  },
+  "humanize_density_quiet_factor": {
+    "description": "命中「说太多」后主动接话概率的折扣（0.5 = 降一半）",
+    "type": "float",
+    "default": 0.5
+  },
+  "segment_burst_enabled": {
+    "description": "分段「连发」：前后两段都很短时，间隔压到 0.2~0.5 秒（像手快的人连着发两条）",
+    "type": "bool",
+    "default": true,
+    "hint": "仅在 segment_interval_mode=chars（默认）下生效；random 模式保持旧的固定/随机间隔"
+  },
+  "segment_burst_probability": {
+    "description": "命中「连发」的概率",
+    "type": "float",
+    "default": 0.35
+  },
+  "segment_burst_gap_seconds": {
+    "description": "连发时两条之间的间隔（秒）",
+    "type": "float",
+    "default": 0.35
+  },
+  "segment_burst_max_chars": {
+    "description": "多短才算「可以连着发」（字）",
+    "type": "int",
+    "default": 12
+  },
+  "segment_pause_probability": {
+    "description": "段与段之间偶尔「停一下再打字」的概率（让节奏有起伏）",
+    "type": "float",
+    "default": 0.18
+  },
+  "segment_pause_seconds": {
+    "description": "那次停顿的基准秒数（实际会乘 0.6~1.4 的随机系数）",
+    "type": "float",
+    "default": 2.5
+  },
+  "segment_split_commas": {
+    "description": "逗号切分：模型常把整段回复用逗号连写成一句（角色设定禁止句号、后处理又删句号，逗号成了唯一分隔），于是永远只发出 1 条；开启后按保守判据把它拆成多条",
+    "type": "bool",
+    "default": false,
+    "hint": "建议保持关闭：逗号连写就是一句话，拆开会变成分行的碎片。开启后同一行内的碎片会被自动粘回，效果有限"
+  },
+  "segment_comma_min_chars": {
+    "description": "整串超过多少字就认为「是一长串连写」，值得按逗号拆开",
+    "type": "int",
+    "default": 24,
+    "hint": "调小 = 更容易拆（可能把正常句子拆开）；0 = 关闭这条判据"
+  },
+  "segment_comma_max_clause_chars": {
+    "description": "所有小句都不超过这个长度时，认为「是几条短句堆在一起」，按逗号拆开",
+    "type": "int",
+    "default": 12,
+    "hint": "调小 = 更保守（只拆很短的小句）；0 = 关闭这条判据"
+  },
+  "segment_comma_min_clauses": {
+    "description": "至少这么多小句才考虑按逗号切分（保护「今天很累，我先睡了」这类两句正常话）",
+    "type": "int",
+    "default": 3,
+    "hint": "最小 2；3 表示「两句不拆、三句起才拆」"
+  },
+  "segment_multiline_hint": {
+    "description": "在角色设定里提示模型想分几条发就换行写，让它自己表达分条节奏（比后处理猜更准）",
+    "type": "bool",
+    "default": true
+  },
+  "strip_plugin_markers_enabled": {
+    "description": "发送前清掉「插件标记残渣」：表情包类插件（meme_manager 等）让模型用 &&id&& 指定图片，写得不合法时插件替换不掉，标记会留在正文里、还会被分段切成单独一条消息发出去",
+    "type": "bool",
+    "default": true,
+    "hint": "只清「括号里有字母/数字」的标记（&&meme&&、&&meme:id&&）；整行只有标记就删掉整行，行尾带标记只切标记、正文保留。合法标记由高优先级插件先消费，所以本开关不会抢它们的活；关掉 = 回到旧行为"
+  },
+  "strip_persona_leak_enabled": {
+    "description": "发送前拦截角色设定或系统提示泄露：输出里出现 Persona Instructions、system_reminder、autoreply_、astrbot_plugin_ 等特征串就整条替换",
+    "type": "bool",
+    "default": true,
+    "hint": "角色设定里的保密要求只是软约束，被要求输出系统提示词时不一定守得住，这里是硬拦。命中后整条替换成 persona_leak_reply"
+  },
+  "persona_leak_reply": {
+    "description": "疑似泄露角色设定或系统提示时，替换成哪句话",
+    "type": "string",
+    "default": "这个就不往外说了"
+  },
+  "emoji_probability_short": {
+    "description": "短句加表情的概率；留空 = 与 emoji_probability 相同（保持旧行为）",
+    "type": "string",
+    "default": "",
+    "hint": "真人不是每条都带表情，短句尤其少。建议填 0.05~0.15；只对 emoji_short_chars 以内的短句生效"
+  },
+  "emoji_short_chars": {
+    "description": "多短算「短句」（字），用于 emoji_probability_short",
+    "type": "int",
+    "default": 6
+  },
+  "emoji_standalone_probability": {
+    "description": "表情「单独作为一条消息」发出的概率（0 = 关闭，表情仍跟在文字后面）",
+    "type": "float",
+    "default": 0.0,
+    "hint": "填 0.1 左右即可：真人常先回一句、再单独补个表情。仅 unicode 表情模式生效（QQ 原生 Face 段单独成条容易被协议端切碎）"
+  },
+  "emoji_standalone_max_chars": {
+    "description": "正文多长以内才允许表情单独成条（字）",
+    "type": "int",
+    "default": 14
+  },
+  "emoji_recent_memory": {
+    "description": "记住最近几个用过的表情，避免连续两条消息用同一个",
+    "type": "int",
+    "default": 8,
+    "hint": "0 = 不记（回到纯随机）"
+  },
+  "strip_ai_cliches_enabled": {
+    "description": "发送前清掉最露骨的 AI/咨询师话术（「我接住你的情绪」「我理解你的感受」「希望能帮到你」「作为一个AI」等）",
+    "type": "bool",
+    "default": true,
+    "hint": "角色设定里已禁止这类说法，这里是兜底；只清明确是 AI 套话的片段，正常口语不碰"
+  },
+  "ai_cliche_phrases": {
+    "description": "自定义要清理的 AI 套话列表（留空用内置默认）",
+    "type": "list",
+    "default": [],
+    "hint": "填你见它说过的套话即可，例如 [作为你的助手,随时为你服务]；每条都会按子串整段删除"
+  },
+  "strip_edgy_style_enabled": {
+    "description": "发送前清掉「审判/记账」式冷硬短句（这句话稳、比之前的都重、我记下了、我认了、你掂量、我不拦、睡吧我守着…）",
+    "type": "bool",
+    "default": true,
+    "hint": "按整句匹配：整句去掉标点后等于名单里的词或匹配句式才删，不会误删「我跟你说」「这个箱子比那个重」；清空后兜底成「……」"
+  },
+  "segment_reaction_first": {
+    "description": "把最后一段的「反应式短句」提到最前（真人先给反应、再说具体）：那挺好 → 两天假，别又睡到中午 → 有什么打算",
+    "type": "bool",
+    "default": true,
+    "hint": "只在 3 段以上、且尾段是附和式短句（挺好/好的/晚安/吧/呀…）时提前；两段的「我吃过了 / 你呢」不会被调换；关掉则保持模型原始顺序"
+  },
+  "strip_self_denial_enabled": {
+    "description": "发送前删掉自我否认话术（「这个也不是我」「这不是我」「不像我」「别乱发我的图」）——用户发图时反复出现的那句",
+    "type": "bool",
+    "default": true,
+    "hint": "模型会沿着自己上一轮的否认继续否认，所以这类句子一律不许发出。只在段首整段匹配，不会误伤「不是我干的」这类正常表达"
+  },
+  "segment_continuation_min_chars": {
+    "description": "同一行内短于这个字数的「半句话」粘回上一条（避免一句话被逗号切成好几条、隔几秒发出去）",
+    "type": "int",
+    "default": 10,
+    "hint": "只粘同一行内的碎片；模型自己换行的短句是它要连发，属于硬边界不会被粘。填 0 关闭"
+  },
+  "strip_sources_enabled": {
+    "description": "用户没要来源时，清掉回答里的来源标注（「来源：」「[标题](链接)」、裸网址）",
+    "type": "bool",
+    "default": true,
+    "hint": "真人聊天不附参考文献。用户明确问来源（「哪看的」「给我链接」「出处呢」）时整条放行。正文中间提到的网址保留，只删作为引用存在的 URL（行尾/独占一行）"
+  },
+  "hide_upstream_errors": {
+    "description": "接口报错时不要把错误正文发给用户（换成一句人话）",
+    "type": "bool",
+    "default": true,
+    "hint": "上游报错不应原样发给用户，开启后改为回一句 upstream_error_reply 中的兜底文案"
+  },
+  "upstream_error_reply": {
+    "description": "接口报错时改发的替代文案",
+    "type": "string",
+    "default": "（我这边接口出了点问题，等下再说）"
+  },
+  "segment_wait_first_sent": {
+    "description": "分段补发前先等首段真的发出去（防止补发抢在首段前面，导致回答跑到解释后面）",
+    "type": "bool",
+    "default": true,
+    "hint": "控制首段等待闸门，关闭则不等待，可能再次出现补发反序"
+  },
+  "segment_wait_first_timeout": {
+    "description": "等首段最多等几秒（0 = 自动：按拟人化总上限 + 3 秒算，默认就是 15 秒）",
+    "type": "int",
+    "default": 0,
+    "hint": "v1.27.22 之前这里写死 6 秒，可首段打字延迟最长能到 12 秒，长首段必然等超时、补发抢跑。保持 0 就行；只有想手动收紧或放宽时才改"
+  },
+  "tool_dup_guard_enabled": {
+    "description": "工具已经发过的话，最终回复不再重复发（send_message_to_user 代发去重）",
+    "type": "bool",
+    "default": true,
+    "hint": "防止工具代发的内容又被当最终回复重复发出。整条重复直接拦下，只重复前半截则只发新增部分"
+  },
+  "strip_limitation_excuse_enabled": {
+    "description": "发送前删掉『解释自己为什么做不到』的话（我这边只有一块屏幕／摸不着锅／手伸不过去／门都没有）",
+    "type": "bool",
+    "default": true,
+    "hint": "模型容易先说拒绝再补能力限制解释，解释了就像系统在报限制。只删能力限制的解释，不碰态度表达"
+  },
+  "repeat_guard_enabled": {
+    "description": "减少「同一套说法反复用」（复读提示：让它这次换个说法）",
+    "type": "bool",
+    "default": true,
+    "hint": "模型反复使用同样的开场白属于沿用自己的历史在复读，开启后会在请求里提醒它换说法"
+  },
+  "repeat_recent_max": {
+    "description": "复读检测看最近多少条自己发过的消息",
+    "type": "int",
+    "default": 14
+  },
+  "repeat_min_exact": {
+    "description": "同一句重复几次算复读（越小越敏感）",
+    "type": "int",
+    "default": 3
+  },
+  "outbound_dup_guard_enabled": {
+    "description": "发送前拦截：短时间内把同一句话再说一遍时不发出去（硬拦截）",
+    "type": "bool",
+    "default": true,
+    "hint": "与复读提醒互补：复读提醒是提示模型换说法，这里是发送前判同句直接拦下"
+  },
+  "outbound_dup_guard_seconds": {
+    "description": "同一句在这个秒数内再出现判为重复",
+    "type": "float",
+    "default": 180.0
+  },
+  "outbound_dup_guard_min_chars": {
+    "description": "少于这个字数的短句不判重（嗯/好/哈哈重复是正常说话）",
+    "type": "int",
+    "default": 8
+  },
+  "tool_dup_guard_min_overlap_chars": {
+    "description": "工具代发去重：文本重叠多少字符算同一句",
+    "type": "int",
+    "default": 10
+  }
+}
