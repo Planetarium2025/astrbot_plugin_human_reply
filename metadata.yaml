@@ -4,7 +4,8 @@ display_name: 拟人化发送
 short_desc: 发送前清理、分段发送、打字节奏与拟人化发言控制
 desc: |
   拟人化发送插件。负责发送前清理、长回复分段补发、打字延迟模拟、作息免打扰、发言密度与长度控制、自动补话、表情追加及系统提示词泄露拦截。软依赖 chat_context、recall 与 core_auth，缺失时仍可独立运行。
-author: 秉烛
+author: 秉烛
+repo: https://github.com/Planetarium2025/astrbot_plugin_human_reply
 version: 1.0.0
 support_platforms:
   - aiocqhttp
