@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.png" width="180" alt="astrbot_plugin_human_reply"></p>
+
 # 拟人化发送 astrbot_plugin_human_reply
 
 控制一条回复怎么发出去：发送前清理、分段发送、打字延迟、作息与密度控制、自动补话和表情追加，让机器人的发言节奏更像真人而不是一次性吐完。
